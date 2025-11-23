@@ -1,7 +1,7 @@
 "use client"
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import supabase from "@/lib/supabase/client";
+import {createClient} from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
@@ -38,6 +38,8 @@ export function SignupForm({
   const [success, setSuccess] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
+  const supabase = createClient()
 
   const {
     register,

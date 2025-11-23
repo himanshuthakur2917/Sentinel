@@ -1,7 +1,7 @@
 "use client"
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import supabase from "@/lib/supabase/client";
+import {createClient} from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { useRouter } from "next/navigation";
 
 
 type LoginFormData = {
@@ -34,6 +35,9 @@ export function LoginForm({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+
+  const supabase = createClient()
+  const router = useRouter()
 
   const {
     register,
@@ -63,7 +67,8 @@ export function LoginForm({
       if (authError) throw authError;
 
       setSuccess("Login successful! Redirecting...");
-      // Redirect or handle successful login
+      router.push('/dashboard')
+      router.refresh()
       console.log("User logged in:", authData.user);
     } catch (err: any) {
       setError(err.message || "An error occurred during login");
