@@ -18,6 +18,7 @@ export default function CreateVoiceInputReminderModal({openMainDialog , setOpenM
   const { user } = useAuth();
 
   const [showVoiceModal, setShowVoiceModal] = useState(false);
+  const [voiceAutoStart, setVoiceAutoStart] = useState(false);
   const [showReminderModal, setShowReminderModal] = useState(false);
   const [reminderData, setReminderData] = useState<ReminderData | null>(null);
   const [tips, setTips] = useState<string[]>([]);
@@ -116,7 +117,12 @@ export default function CreateVoiceInputReminderModal({openMainDialog , setOpenM
           {/* Start Voice Input Button */}
           <div className="p-6 rounded-lg border border-border bg-card">
             <button
-              onClick={() => setShowVoiceModal(true)}
+              onClick={() => {
+                // Close tips/main dialog, then open voice modal with auto-start
+                setOpenMainDialog(false);
+                setVoiceAutoStart(true);
+                setShowVoiceModal(true);
+              }}
               className="w-full flex items-center justify-center gap-3 px-6 py-4 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors font-medium shadow-sm"
             >
               <Mic className="w-5 h-5" />
@@ -151,7 +157,15 @@ export default function CreateVoiceInputReminderModal({openMainDialog , setOpenM
         </DialogContent>
       </Dialog>
 
-      <VoiceInputModal isOpen={showVoiceModal} onClose={() => setShowVoiceModal(false)} onReminderGenerated={handleReminderGenerated} />
+      <VoiceInputModal
+        isOpen={showVoiceModal}
+        onClose={() => {
+          setShowVoiceModal(false);
+          setVoiceAutoStart(false);
+        }}
+        onReminderGenerated={handleReminderGenerated}
+        autoStart={voiceAutoStart}
+      />
       <ReminderModal isOpen={showReminderModal} onClose={() => setShowReminderModal(false)} initialData={reminderData} />
         </div>
     </main>

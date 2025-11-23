@@ -8,9 +8,10 @@ type Props = {
   isOpen: boolean;
   onClose: () => void;
   onReminderGenerated: (data: ReminderData) => void;
+  autoStart?: boolean;
 };
 
-export default function VoiceInputModal({ isOpen, onClose, onReminderGenerated }: Props) {
+export default function VoiceInputModal({ isOpen, onClose, onReminderGenerated, autoStart }: Props) {
   const [isRecording, setIsRecording] = useState(false);
   const [transcription, setTranscription] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
@@ -18,12 +19,20 @@ export default function VoiceInputModal({ isOpen, onClose, onReminderGenerated }
   const [detectedFeatures, setDetectedFeatures] = useState<string[]>([]);
   const [showTips, setShowTips] = useState(true);
   const [error, setError] = useState('');
+  const [info, setInfo] = useState('');
   const [parsedReminder, setParsedReminder] = useState<ReminderData | null>(null);
   const [editedReminder, setEditedReminder] = useState<ReminderData | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const speechRecognitionRef = useRef<any | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const sourceRef = useRef<MediaStreamAudioSourceNode | null>(null);
+  const animationRef = useRef<number | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const silenceTimerRef = useRef<number | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const latestTranscriptRef = useRef<string>('');
 
   useEffect(() => {
     // cleanup on unmount
@@ -32,8 +41,56 @@ export default function VoiceInputModal({ isOpen, onClose, onReminderGenerated }
       if (streamRef.current) {
         streamRef.current.getTracks().forEach(t => t.stop());
       }
+      // stop any active recorder/recognizer
+      const rec: any = mediaRecorderRef.current;
+      try {
+        if (rec && typeof rec.stop === 'function') rec.stop();
+      } catch (e) {
+        // ignore
+      }
+      try {
+        const sr = speechRecognitionRef.current;
+        if (sr && typeof sr.stop === 'function') sr.stop();
+      } catch (e) {
+        // ignore
+      }
+      // stop analyser
+      stopAnalyser();
     };
   }, []);
+
+  // Ensure recording stops and state resets when modal closes
+  useEffect(() => {
+    if (!isOpen) {
+      // stop any active recording
+      try {
+        stopRecording();
+      } catch (e) {
+        // ignore
+      }
+      // reset transient state
+      latestTranscriptRef.current = '';
+      setTranscription('');
+      setParsedReminder(null);
+      setEditedReminder(null);
+      setDetectedFeatures([]);
+      setProgress(0);
+      setIsProcessing(false);
+      setError('');
+      setShowTips(true);
+    }
+  }, [isOpen]);
+
+  // Auto-start recording when modal opens with autoStart
+  useEffect(() => {
+    if (isOpen && autoStart) {
+      const t = window.setTimeout(() => {
+        startRecording().catch((e) => console.warn('auto start failed', e));
+      }, 240);
+      return () => window.clearTimeout(t);
+    }
+    return;
+  }, [isOpen, autoStart]);
 
   const startRecording = async () => {
     setError('');
@@ -43,12 +100,24 @@ export default function VoiceInputModal({ isOpen, onClose, onReminderGenerated }
     const SpeechRecognition = (window as any).webkitSpeechRecognition || (window as any).SpeechRecognition;
     if (SpeechRecognition) {
       try {
+        // Try to acquire mic for visualization first to avoid race conditions
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          streamRef.current = stream;
+          startAnalyser(stream);
+        } catch (e) {
+          // non-fatal: visualization may not be available
+          console.warn('visualizer init failed', e);
+        }
+
         const recog = new SpeechRecognition();
         recog.lang = 'en-US';
         recog.interimResults = true;
         recog.maxAlternatives = 1;
 
         let interim = '';
+        latestTranscriptRef.current = '';
+        setTranscription('');
         setIsRecording(true);
 
         recog.onresult = (ev: any) => {
@@ -59,29 +128,47 @@ export default function VoiceInputModal({ isOpen, onClose, onReminderGenerated }
             if (r.isFinal) final += r[0].transcript;
             else interim += r[0].transcript;
           }
-          setTranscription((prev) => (final || interim).trim());
+          const current = (final || interim).trim();
+          latestTranscriptRef.current = current;
+          setTranscription(current);
         };
 
         recog.onend = async () => {
           setIsRecording(false);
-          // If we have some transcription, send to extraction
-          const text = (transcription || '').trim();
+          // Use latestTranscriptRef to avoid closure stale state
+          const text = (latestTranscriptRef.current || '').trim();
           if (text) {
             await extractTextAndPopulate(text);
-          } else if (interim) {
-            await extractTextAndPopulate(interim.trim());
           }
         };
 
-        recog.onerror = (ev: any) => {
-          console.error('SpeechRecognition error', ev);
-          setError('Voice recognition failed. Please try the fallback recording.');
+        recog.onerror = async (ev: any) => {
+          console.warn('SpeechRecognition error', ev);
+          // Inform the user that we are switching to a fallback instead of showing an error
+          setInfo('Speech recognition unavailable — switching to microphone fallback.');
           setIsRecording(false);
+          // automatically fall back to MediaRecorder
+          try {
+            // stop recog if still running
+            if (recog && typeof recog.stop === 'function') recog.stop();
+          } catch (e) {}
+          speechRecognitionRef.current = null;
+          // start fallback
+          try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            streamRef.current = stream;
+            startAnalyser(stream);
+            startMediaRecorderFromStream(stream);
+            // clear info after starting fallback
+            setTimeout(() => setInfo(''), 2000);
+          } catch (e) {
+            console.error('fallback recording failed', e);
+            setError('Fallback recording failed. Please check microphone permissions.');
+          }
         };
-
         recog.start();
         // keep a ref to stop if needed
-        (mediaRecorderRef as any).current = recog;
+        speechRecognitionRef.current = recog;
       } catch (err) {
         console.error('SpeechRecognition start error', err);
         setError('Failed to start speech recognition');
@@ -93,6 +180,16 @@ export default function VoiceInputModal({ isOpen, onClose, onReminderGenerated }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       streamRef.current = stream;
+      startAnalyser(stream);
+      startMediaRecorderFromStream(stream);
+    } catch (err) {
+      console.error(err);
+      setError('Failed to access microphone. Please grant permission.');
+    }
+  };
+
+  function startMediaRecorderFromStream(stream: MediaStream) {
+    try {
       const mediaRecorder = new MediaRecorder(stream);
       mediaRecorderRef.current = mediaRecorder;
       audioChunksRef.current = [];
@@ -104,7 +201,8 @@ export default function VoiceInputModal({ isOpen, onClose, onReminderGenerated }
       mediaRecorder.onstop = async () => {
         const blob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
         await processAudio(blob);
-        // stop tracks
+        // stop analyser & tracks
+        stopAnalyser();
         stream.getTracks().forEach(t => t.stop());
         streamRef.current = null;
       };
@@ -117,20 +215,128 @@ export default function VoiceInputModal({ isOpen, onClose, onReminderGenerated }
         stopRecording();
       }, 6000);
     } catch (err) {
-      console.error(err);
-      setError('Failed to access microphone. Please grant permission.');
+      console.error('startMediaRecorderFromStream error', err);
+      setError('Failed to start recorder');
     }
-  };
+  }
+
+  function startAnalyser(stream: MediaStream) {
+    try {
+      if (audioCtxRef.current) return;
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      const audioCtx = new AudioCtx();
+      audioCtxRef.current = audioCtx;
+      const analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 2048;
+      analyserRef.current = analyser;
+      const source = audioCtx.createMediaStreamSource(stream);
+      sourceRef.current = source;
+      source.connect(analyser);
+      // size canvas for crisp rendering
+      try {
+        const canvas = canvasRef.current;
+        if (canvas) {
+          const rectW = canvas.clientWidth || canvas.offsetWidth || 300;
+          const rectH = 64;
+          const dpr = window.devicePixelRatio || 1;
+          canvas.width = Math.max(1, Math.floor(rectW * dpr));
+          canvas.height = Math.max(1, Math.floor(rectH * dpr));
+          canvas.style.width = `${rectW}px`;
+          canvas.style.height = `${rectH}px`;
+        }
+      } catch (e) {}
+      drawWaveform();
+    } catch (e) {
+      console.warn('startAnalyser failed', e);
+    }
+  }
+
+  function stopAnalyser() {
+    try {
+      if (animationRef.current) cancelAnimationFrame(animationRef.current);
+      animationRef.current = null;
+      if (sourceRef.current) {
+        try { sourceRef.current.disconnect(); } catch (e) {}
+        sourceRef.current = null;
+      }
+      if (analyserRef.current) {
+        try { analyserRef.current.disconnect(); } catch (e) {}
+        analyserRef.current = null;
+      }
+      if (audioCtxRef.current) {
+        try { audioCtxRef.current.close(); } catch (e) {}
+        audioCtxRef.current = null;
+      }
+    } catch (e) {
+      // ignore
+    }
+  }
+
+  function drawWaveform() {
+    const analyser = analyserRef.current;
+    const canvas = canvasRef.current;
+    const audioCtx = audioCtxRef.current;
+    if (!analyser || !canvas || !audioCtx) return;
+
+    const bufferLength = analyser.fftSize;
+    const dataArray = new Uint8Array(bufferLength);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const draw = () => {
+      animationRef.current = requestAnimationFrame(draw);
+      analyser.getByteTimeDomainData(dataArray);
+      const dpr = window.devicePixelRatio || 1;
+      const width = canvas.width / dpr;
+      const height = canvas.height / dpr;
+      // reset transforms
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = 'rgba(255,255,255,0.02)';
+      ctx.fillRect(0, 0, width, height);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(56,189,248,0.95)';
+      ctx.beginPath();
+      const sliceWidth = width / bufferLength;
+      let x = 0;
+      for (let i = 0; i < bufferLength; i++) {
+        const v = dataArray[i] / 128.0;
+        const y = (v * height) / 2;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+        x += sliceWidth;
+      }
+      ctx.lineTo(width, height / 2);
+      ctx.stroke();
+    };
+
+    draw();
+  }
 
   const stopRecording = () => {
     // Support both MediaRecorder and SpeechRecognition fallback
     const rec = mediaRecorderRef.current as any;
-    if (rec && isRecording) {
-      try {
-        if (typeof rec.stop === 'function') rec.stop();
-      } catch (e) {
-        console.warn('stop error', e);
+    try {
+      // Stop MediaRecorder if active
+      if (rec && typeof rec.stop === 'function') {
+        rec.stop();
       }
+      // Stop SpeechRecognition if active
+      const sr = speechRecognitionRef.current as any;
+      if (sr && typeof sr.stop === 'function') {
+        try { sr.stop(); } catch (e) {}
+        speechRecognitionRef.current = null;
+      }
+      // stop analyser & audio tracks
+      stopAnalyser();
+      if (streamRef.current) {
+        try { streamRef.current.getTracks().forEach(t => t.stop()); } catch (e) {}
+        streamRef.current = null;
+      }
+    } catch (e) {
+      console.warn('stop error', e);
+    } finally {
       setIsRecording(false);
       if (silenceTimerRef.current) {
         window.clearTimeout(silenceTimerRef.current);
@@ -231,7 +437,7 @@ export default function VoiceInputModal({ isOpen, onClose, onReminderGenerated }
           {showTips && !isRecording && !isProcessing && (
             <div className="space-y-4">
               <div className="flex items-start gap-3 p-4 rounded-lg bg-muted/50 border border-border">
-                <Info className="w-5 h-5 text-muted-foreground mt-0.5 flex-shrink-0" />
+                <Info className="w-5 h-5 text-muted-foreground mt-0.5 shrink-0" />
                 <div>
                   <p className="text-sm text-foreground font-medium">
                     Tip: Speak naturally. Include dates, times, people, and any conditions or follow-up actions.
@@ -258,21 +464,49 @@ export default function VoiceInputModal({ isOpen, onClose, onReminderGenerated }
           )}
 
           {isRecording && (
-            <div className="flex flex-col items-center justify-center py-12 space-y-6">
-              <div className="relative">
-                <div className="absolute inset-0 bg-primary/20 rounded-full animate-ping" />
-                <div className="relative p-8 rounded-full bg-gradient-to-br from-muted to-background border-2 border-primary">
-                  <Mic className="w-12 h-12 text-primary" />
+                <div className="flex flex-col items-center justify-center py-12 space-y-6">
+                  <div className="relative">
+                    <div className="absolute inset-0 bg-primary/20 rounded-full animate-ping" />
+                    <div className="relative p-8 rounded-full bg-linear-to-br from-muted to-background border-2 border-primary">
+                      <Mic className="w-12 h-12 text-primary" />
+                    </div>
+                  </div>
+                  <div className="text-center space-y-2">
+                    <p className="text-lg font-medium text-foreground">Listening...</p>
+                    <p className="text-sm text-muted-foreground">Speak clearly. Recording will stop after silence.</p>
+                  </div>
+                  <div className="w-full px-8">
+                    <canvas ref={canvasRef} className="w-full h-16 rounded-md mt-4 bg-transparent" />
+                  </div>
+                      {transcription && (
+                        <div className="w-full px-6">
+                          <div className="mt-3 p-3 rounded-md border border-border bg-muted/30 text-sm text-muted-foreground">
+                            {transcription}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Show parsed AI reminder (live) when available */}
+                      {parsedReminder && (
+                        <div className="w-full px-6">
+                          <div className="mt-3 p-3 rounded-md border border-border bg-card text-sm text-foreground">
+                            <div className="font-semibold">Suggested:</div>
+                            <div className="mt-1">
+                              <div className="text-sm font-medium">{parsedReminder.title}</div>
+                              {parsedReminder.description ? (
+                                <div className="text-xs text-muted-foreground mt-1">{parsedReminder.description}</div>
+                              ) : null}
+                              {parsedReminder.due_date ? (
+                                <div className="text-xs text-muted-foreground mt-1">Due: {parsedReminder.due_date}</div>
+                              ) : null}
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                  <button onClick={stopRecording} className="px-6 py-2 rounded-lg bg-destructive text-destructive-foreground hover:bg-destructive/90 transition-colors font-medium">
+                    Stop Recording
+                  </button>
                 </div>
-              </div>
-              <div className="text-center space-y-2">
-                <p className="text-lg font-medium text-foreground">Listening...</p>
-                <p className="text-sm text-muted-foreground">Speak clearly. Recording will stop after silence.</p>
-              </div>
-              <button onClick={stopRecording} className="px-6 py-2 rounded-lg bg-destructive text-destructive-foreground hover:bg-destructive/90 transition-colors font-medium">
-                Stop Recording
-              </button>
-            </div>
           )}
 
           {isProcessing && (
@@ -297,7 +531,7 @@ export default function VoiceInputModal({ isOpen, onClose, onReminderGenerated }
 
                 <div className="space-y-2">
                   <div className="h-2 bg-muted rounded-full overflow-hidden">
-                    <div className="h-full bg-gradient-to-r from-primary to-primary/80 transition-all duration-300 ease-out" style={{ width: `${progress}%` }} />
+                    <div className="h-full bg-linear-to-r from-primary to-primary/80 transition-all duration-300 ease-out" style={{ width: `${progress}%` }} />
                   </div>
                   <p className="text-xs text-muted-foreground text-right">{progress}%</p>
                 </div>
@@ -321,8 +555,14 @@ export default function VoiceInputModal({ isOpen, onClose, onReminderGenerated }
 
           {error && (
             <div className="flex items-start gap-3 p-4 rounded-lg bg-destructive/10 border border-destructive/20">
-              <AlertCircle className="w-5 h-5 text-destructive flex-shrink-0 mt-0.5" />
+              <AlertCircle className="w-5 h-5 text-destructive shrink-0 mt-0.5" />
               <p className="text-sm text-destructive">{error}</p>
+            </div>
+          )}
+          {info && (
+            <div className="flex items-start gap-3 p-3 rounded-lg bg-muted/30 border border-border">
+              <Info className="w-5 h-5 text-muted-foreground mt-0.5 shrink-0" />
+              <p className="text-sm text-muted-foreground">{info}</p>
             </div>
           )}
 

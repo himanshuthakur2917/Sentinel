@@ -5,8 +5,8 @@ export const runtime = 'nodejs';
 
 export async function POST(req: Request) {
   try {
-    const form = await req.formData();
-    const file = form.get('file') as File | null;
+    const reqForm = await req.formData();
+    const file = reqForm.get('file') as File | null;
     if (!file) return NextResponse.json({ error: 'No file uploaded' }, { status: 400 });
 
     const apiKey = process.env.OPENAI_API_KEY;
@@ -14,20 +14,32 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'OpenAI API key not configured on server' }, { status: 501 });
     }
 
-    const client = new OpenAI({ apiKey });
-
-    // Read file into buffer
+    // We'll POST a multipart/form-data request directly to OpenAI's transcription endpoint
+    // using the server-side Fetch API. This avoids SDK multipart encoding issues when
+    // passing a raw Buffer.
     const arrayBuffer = await file.arrayBuffer();
-    const buffer = Buffer.from(arrayBuffer);
+    const blob = new Blob([arrayBuffer], { type: (file as any).type || 'audio/webm' });
+    const openaiForm = new FormData();
+    // Append the File/Blob with a filename so OpenAI can parse it correctly
+    // @ts-ignore
+    openaiForm.append('file', blob, (file as any).name || 'upload.webm');
+    openaiForm.append('model', 'whisper-1');
 
-    // The OpenAI node SDK expects a stream or file; we can pass a Blob-like object
-    // Use the audio transcription endpoint (model 'whisper-1')
-    // Note: depending on SDK version this may differ; we attempt the common method.
-    const resp = await client.audio.transcriptions.create({ file: buffer as any, model: 'gpt-4o-transcribe' as any });
+    const openaiResp = await fetch('https://api.openai.com/v1/audio/transcriptions', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: openaiForm as any,
+    });
 
-    // Fallback parsing
-    const text = (resp as any)?.text || (resp as any)?.transcription || '';
+    if (!openaiResp.ok) {
+      const errText = await openaiResp.text().catch(() => 'no body');
+      throw new Error(`OpenAI transcription failed: ${openaiResp.status} ${openaiResp.statusText} - ${errText}`);
+    }
 
+    const oJson = await openaiResp.json();
+    const text = oJson.text || oJson.transcription || '';
     return NextResponse.json({ text });
   } catch (err: any) {
     console.error('transcribe route error', err);
