@@ -1,20 +1,53 @@
 {
-  "name": "Sentinel Reminders",
+  "name": "Sentinel",
   "short_name": "Sentinel",
+  "description": "A modern reminder app to keep you on track with your tasks and goals.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#020617",
-  "theme_color": "#6366f1",
+  "background_color": "#ffffff",
+  "theme_color": "#000000",
+  "orientation": "portrait-primary",
   "icons": [
     {
-      "src": "/window.svg",
-      "sizes": "192x192",
-      "type": "image/svg+xml"
+      "src": "/icons/sentinel-logo-72.svg",
+      "sizes": "72x72",
+      "type": "image/png"
     },
     {
-      "src": "/window.svg",
+      "src": "/icons/sentinel-logo-96.svg",
+      "sizes": "96x96",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/sentinel-logo-128.svg",
+      "sizes": "128x128",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/sentinel-logo-144.svg",
+      "sizes": "144x144",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/sentinel-logo-152.svg",
+      "sizes": "152x152",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/sentinel-logo-192.svg",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/sentinel-logo-384.svg",
+      "sizes": "384x384",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/sentinel-logo-512.svg",
       "sizes": "512x512",
-      "type": "image/svg+xml"
+      "type": "image/png"
     }
   ]
 }
