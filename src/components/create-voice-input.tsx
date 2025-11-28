@@ -97,15 +97,14 @@ export default function CreateVoiceInputReminderModal({openMainDialog , setOpenM
 
   return (
     <main className="">
-      <div className="p-10">
       {/* BUTTON TO OPEN THE WHOLE SYSTEM */}
       
 
       {/* MAIN DIALOG */}
       <Dialog open={openMainDialog} onOpenChange={setOpenMainDialog}>
-        <DialogContent className="max-w-3xl p-8 rounded-2xl space-y-8">
+        <DialogContent className="max-w-3xlx border-border rounded-2xl space-y-4">
           <DialogHeader>
-            <DialogTitle className="text-3xl font-bold">
+            <DialogTitle className="text-3xl text-card-foreground font-bold">
               Voice Reminder System
             </DialogTitle>
           </DialogHeader>
@@ -115,7 +114,7 @@ export default function CreateVoiceInputReminderModal({openMainDialog , setOpenM
           </p>
 
           {/* Start Voice Input Button */}
-          <div className="p-6 rounded-lg border border-border bg-card">
+          <div className="rounded-lg border border-border bg-card">
             <button
               onClick={() => {
                 // Close tips/main dialog, then open voice modal with auto-start
@@ -167,7 +166,6 @@ export default function CreateVoiceInputReminderModal({openMainDialog , setOpenM
         autoStart={voiceAutoStart}
       />
       <ReminderModal isOpen={showReminderModal} onClose={() => setShowReminderModal(false)} initialData={reminderData} />
-        </div>
-    </main>
+        </main>
   );
 }

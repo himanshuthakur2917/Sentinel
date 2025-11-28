@@ -201,16 +201,16 @@ const DashboardHome = () => {
                                 Voice Reminder
                             </Button>
                         </div>
-                        <CreateVoiceInputReminderModal
+                        {open && <CreateVoiceInputReminderModal
                             openMainDialog={open}
                             setOpenMainDialog={setOpen}
-                        />
+                        />}
 
                         {/* Urgent Section */}
                         {urgentTasks.length > 0 && (
                             <div className="space-y-3">
                                 <div className="flex items-center gap-2">
-                                    <span className="text-sm font-semibold text-destructive">🔥 URGENT</span>
+                                    <span className="text-sm font-semibold text-destructive">URGENT</span>
                                     <span className="text-xs text-muted-foreground">({urgentTasks.length})</span>
                                 </div>
                                 {urgentTasks.map((task) => (
@@ -245,7 +245,7 @@ const DashboardHome = () => {
                         {/* Today Section */}
                         <div className="space-y-3">
                             <div className="flex items-center gap-2">
-                                <span className="text-sm font-semibold text-foreground">📋 TODAY</span>
+                                <span className="text-sm font-semibold text-foreground">TODAY</span>
                                 <span className="text-xs text-muted-foreground">({todayTasks.length})</span>
                             </div>
                             {todayTasks.length === 0 ? (
@@ -312,7 +312,7 @@ const DashboardHome = () => {
                         <div className="space-y-3">
                             <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-2">
-                                    <span className="text-sm font-semibold text-foreground">📅 UPCOMING</span>
+                                    <span className="text-sm font-semibold text-foreground">UPCOMING</span>
                                     <span className="text-xs text-muted-foreground">({upcomingTasks.length})</span>
                                 </div>
                                 <button className="text-xs text-primary hover:underline flex items-center gap-1">
@@ -345,7 +345,7 @@ const DashboardHome = () => {
                         <div className="space-y-3">
                             <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-2">
-                                    <span className="text-sm font-semibold text-foreground">✅ COMPLETED</span>
+                                    <span className="text-sm font-semibold text-foreground">COMPLETED</span>
                                     <span className="text-xs text-muted-foreground">({completedTasks.length})</span>
                                 </div>
                                 <button className="text-xs text-primary hover:underline" onClick={() => { router.push("/dashboard/reminders")  }}>Show All</button>
@@ -413,12 +413,12 @@ const DashboardHome = () => {
                                 <Target className="w-5 h-5 text-blue-500" />
                                 <h2 className="text-sm font-semibold text-foreground">SUMMARY</h2>
                             </div>
-                            <div className="space-y-2 text-sm">
-                                <p className="text-muted-foreground">🔥 Urgent: {urgentTasks.length}</p>
-                                <p className="text-muted-foreground">📋 Today: {todayTasks.length}</p>
-                                <p className="text-muted-foreground">📅 Upcoming: {upcomingTasks.length}</p>
-                                <p className="text-muted-foreground">✅ Completed: {completedTasks.length}</p>
-                            </div>
+                            <ul className="space-y-2 text-sm list-disc px-2">
+                                <li className="text-muted-foreground">Urgent: {urgentTasks.length}</li>
+                                <li className="text-muted-foreground">Today: {todayTasks.length}</li>
+                                <li className="text-muted-foreground">Upcoming: {upcomingTasks.length}</li>
+                                <li className="text-muted-foreground">Completed: {completedTasks.length}</li>
+                            </ul>
                         </div>
                     </div>
                 </div>

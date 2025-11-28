@@ -26,7 +26,7 @@ const Navbar = () => {
           <div className="h-10 w-10">
               <Image alt="" width={50} height={50} src={sentinelLogo}/>
           </div>
-          <h1 className="font-(var(--font-bruno)) text-3xl ">entinel</h1>
+          <h1 className="font-heading text-3xl ">entinel</h1>
         </div>
         <div className={`${isOpen ? "absolute z-9999 top-1 right-10" : ""}`}>
           <button
