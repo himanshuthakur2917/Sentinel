@@ -1,13 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
-import {
-  Clock,
-  TrendingUp,
-  Zap,
-  Target,
-  Users,
-  MapPin,
-  ChevronRight,
-} from "lucide-react";
+import { TrendingUp, Zap, Target, MapPin, ChevronRight } from "lucide-react";
 import { useLoading } from "@/context/LoadingContext";
 import { Button } from "../ui/button";
 import { Reminder } from "@/types/reminder";
@@ -16,12 +8,19 @@ import { useAuth } from "@/context/AuthContext";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 import TaskBlock from "../reminders/reminder-task-block";
+import { useReminderStore } from "@/store/reminderStore";
 
 const DashboardHome = () => {
-  const [reminders, setReminders] = useState<Reminder[]>([]);
+  // Use Zustand store for reminders state
+  const reminders = useReminderStore((state) => state.reminders);
+  const fetchReminders = useReminderStore((state) => state.fetchReminders);
+  const toggleReminderStatus = useReminderStore(
+    (state) => state.toggleReminderStatus
+  );
+  const error = useReminderStore((state) => state.error);
+
   // global loading handled by LoadingContext
   const { show, hide } = useLoading();
-  const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const { user } = useAuth();
   const name = user?.user_metadata?.first_name ?? "there";
@@ -33,29 +32,16 @@ const DashboardHome = () => {
   useEffect(() => {
     if (!user) return;
 
-    const fetchReminders = async () => {
-      try {
-        show();
-        setError(null);
-
-        const { data, error: fetchError } = await supabase
-          .from("reminders")
-          .select("*")
-          .eq("user_id", user.id)
-          .order("created_at", { ascending: false });
-
-        if (fetchError) throw fetchError;
-        setReminders(data || []);
-      } catch (err) {
-        console.error("Error fetching reminders:", err);
-        setError("Failed to load reminders");
-      } finally {
-        hide();
-      }
+    // Fetch reminders using the store
+    const loadReminders = async () => {
+      show();
+      await fetchReminders(user.id);
+      hide();
     };
 
-    fetchReminders();
+    loadReminders();
 
+    // Keep Supabase realtime subscription for live updates
     const channel = supabase
       .channel("reminders-changes")
       .on(
@@ -66,18 +52,9 @@ const DashboardHome = () => {
           table: "reminders",
           filter: `user_id=eq.${user.id}`,
         },
-        (payload) => {
-          if (payload.eventType === "INSERT") {
-            setReminders((prev) => [payload.new as Reminder, ...prev]);
-          } else if (payload.eventType === "UPDATE") {
-            setReminders((prev) =>
-              prev.map((r) =>
-                r.id === payload.new.id ? (payload.new as Reminder) : r
-              )
-            );
-          } else if (payload.eventType === "DELETE") {
-            setReminders((prev) => prev.filter((r) => r.id !== payload.old.id));
-          }
+        () => {
+          // Re-fetch reminders on any change to keep store in sync
+          fetchReminders(user.id);
         }
       )
       .subscribe();
@@ -85,40 +62,18 @@ const DashboardHome = () => {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [user, supabase, show, hide]);
-
-  const updateReminder = async (id: string, updates: Partial<Reminder>) => {
-    try {
-      show();
-      const { error: updateError } = await supabase
-        .from("reminders")
-        .update(updates)
-        .eq("id", id);
-      if (updateError) throw updateError;
-    } catch (err) {
-      console.error("Error updating reminder:", err);
-    } finally {
-      hide();
-    }
-  };
+  }, [user, supabase, show, hide, fetchReminders]);
 
   const markComplete = async (id: string) => {
-    const reminder = reminders.find((r) => r.id === id);
-    if (!reminder) return;
-    if (isCompleted(reminder)) {
-      await updateReminder(id, {
-        completed_at: undefined,
-      });
-    } else {
-      await updateReminder(id, {
-        completed_at: new Date().toISOString(),
-      });
-    }
+    if (!user) return;
+    show();
+    await toggleReminderStatus(id, user.id);
+    hide();
   };
 
-  const setTaskStatus = async (id: string) => {
-
-  }
+  const setTaskStatus = async (_id: string) => {
+    // TODO: Implement task status update
+  };
 
   // Helper functions
   const getTodayFormatted = () => {
