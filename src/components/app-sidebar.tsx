@@ -1,25 +1,4 @@
 "use client";
-
-import {
-    IconBell,
-    IconCamera,
-    IconChartBar,
-    IconDashboard,
-    IconDatabase,
-    IconFileAi,
-    IconFileDescription,
-    IconFileWord,
-    IconFolder,
-    IconHelp,
-    IconInnerShadowTop,
-    IconListDetails,
-    IconReport,
-    IconSearch,
-    IconSettings,
-    IconUsers,
-} from "@tabler/icons-react";
-
-import { NavDocuments } from "@/components/nav-documents";
 import { NavMain } from "@/components/nav-main";
 import { NavSecondary } from "@/components/nav-secondary";
 import { NavUser } from "@/components/nav-user";
@@ -37,6 +16,8 @@ import { useEffect, useState } from "react";
 import { UserMetadata } from "@supabase/supabase-js";
 import { useRouter } from "next/navigation";
 import { useNavigation } from "@/context/NavigationContext";
+import Image from "next/image";
+import sentinelLogo from "@/assests/logo/sentinel-logo.png"
 
 
 
@@ -44,7 +25,7 @@ import { useNavigation } from "@/context/NavigationContext";
 
 export  function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     const { user , signOut , loading} =  useAuth();
-      const { navMain,  navSecondary, documents } = useNavigation();
+      const { navMain,  navSecondary} = useNavigation();
 
     const router = useRouter()
     const [userData, setUserData] = useState<UserMetadata | undefined | null>(null)
@@ -73,25 +54,25 @@ export  function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) 
 
 
     if (loading) {
-      return <div>Loading....</div>
+      return null
     }
 
     
     return (
         <Sidebar collapsible="offcanvas" {...props}>
             <SidebarHeader>
+                <div className="flex gap-0.5">
+                                <Image className="px-0" src={sentinelLogo} width={30} height={30}  alt="sentinel"/>
+                                <span className="text-xl font-heading">
+                                    entinel
+                                </span>
+                            </div>
                 <SidebarMenu>
                     <SidebarMenuItem>
                         <SidebarMenuButton
                             asChild
                             className="data-[slot=sidebar-menu-button]:!p-1.5"
-                        >
-                            <a href="#">
-                                <IconInnerShadowTop className="!size-5" />
-                                <span className="text-base font-semibold">
-                                    Sentinel
-                                </span>
-                            </a>
+                        >    
                         </SidebarMenuButton>
                     </SidebarMenuItem>
                 </SidebarMenu>

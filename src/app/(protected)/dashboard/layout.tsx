@@ -2,8 +2,10 @@
 import { AppSidebar } from "@/components/app-sidebar";
 import { SiteHeader } from "@/components/site-header";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { useNavigation } from "@/context/NavigationContext";
 
 const DashboardLayout = ({children}:React.PropsWithChildren) => {
+    const {activeTitle} = useNavigation();
   return (
     <SidebarProvider
             style={
@@ -15,7 +17,7 @@ const DashboardLayout = ({children}:React.PropsWithChildren) => {
         >
             <AppSidebar variant="inset" />
             <SidebarInset>
-                <SiteHeader />
+                <SiteHeader title={activeTitle}/>
                 <div className="pt-5">
                     {children}
                 </div>
