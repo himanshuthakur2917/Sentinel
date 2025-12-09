@@ -11,9 +11,8 @@ import { ThemeProvider } from "@/context/theme-provider";
 import { AuthProvider } from "@/context/AuthContext";
 import { NavigationProvider } from "@/context/NavigationContext";
 import { LoadingProvider } from "@/context/LoadingContext";
-import { PermissionsBanner } from "@/components/PermissionsBanner";
 import { AppleToast } from "@/components/ui/apple-toast";
-import Script from "next/script";
+import FirebaseFCMRegister from "@/components/sw-register/firebase-fcm-register";
 
 const brunoAceSc = Bruno_Ace_SC({
   weight: "400", // Bruno Ace SC has only one weight
@@ -54,9 +53,10 @@ export default function RootLayout({
     >
       <head>
         <link rel="manifest" href="/manifest.json" />
-        <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+        <link rel="sentinel-touch-icon" href="/icons/sentinel-logo.ico" />
       </head>
       <body className={`antialiased bg-background`}>
+        <FirebaseFCMRegister />
         <AuthProvider>
           <LoadingProvider>
             <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
@@ -65,13 +65,11 @@ export default function RootLayout({
                   <Navbar />
                 </header>
                 <main className="">{children}</main>
-                <PermissionsBanner />
               </NavigationProvider>
             </ThemeProvider>
           </LoadingProvider>
         </AuthProvider>
         <AppleToast />
-        <Script src="/sw-register.js" strategy="afterInteractive" />
       </body>
     </html>
   );

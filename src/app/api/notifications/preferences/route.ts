@@ -1,48 +1,33 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { supabaseAdmin } from '@/lib/supabase/admin';
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(req: NextRequest) {
-  const userId = req.headers.get('x-user-id');
-  if (!userId) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const userId = req.headers.get("x-user-id");
+  if (!userId) return new NextResponse("Unauthorized", { status: 401 });
 
-  const { data } = await supabaseAdmin
-    .from('notification_preferences')
-    .select('*')
-    .eq('user_id', userId)
+  const preferences = await supabaseAdmin
+    .from("notification_preferences")
+    .select("*")
+    .eq("user_id", userId)
     .maybeSingle();
+  if (!preferences.data) return new NextResponse("Preferences Not found", { status: 404 });
 
-  return NextResponse.json({
-    preferences:
-      data ?? {
-        email_enabled: true,
-        whatsapp_enabled: false,
-        push_enabled: true,
-      },
-  });
+  return new NextResponse(JSON.stringify(preferences), { status: 200 });
 }
 
 export async function POST(req: NextRequest) {
-  const userId = req.headers.get('x-user-id');
-  if (!userId) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const userId = req.headers.get("x-user-id");
+  const oldPrefs = await req.json();
+  if (!userId) return new NextResponse("Unauthorized", { status: 401 });
 
-  const body = await req.json();
+  const preferences = await supabaseAdmin
+    .from("notification_preferences")
+    .upsert({ ...oldPrefs, user_id: userId })
+    .select("*")
+    .maybeSingle();
+  console.log("preferences :", preferences);
+  if (!preferences)
+    return new NextResponse("Preferences Not found", { status: 404 });
 
-  const { data, error } = await supabaseAdmin
-    .from('notification_preferences')
-    .upsert({
-      user_id: userId,
-      ...body,
-    })
-    .select('*')
-    .single();
-
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
-
-  return NextResponse.json({ preferences: data });
+  return new NextResponse(JSON.stringify(preferences), { status: 200 });
 }

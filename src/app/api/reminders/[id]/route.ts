@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { computeNextTriggerAt } from '@/lib/utils/rrule';
-import { enqueueNotification } from '@/lib/notifications/notificationQueue';
 
 export async function GET(
   _req: NextRequest,
@@ -79,12 +78,7 @@ export async function PATCH(
   }
 
   if (nextTriggerAt) {
-    await enqueueNotification({
-      reminderId: data.id,
-      userId: data.user_id,
-      channels: data.channels,
-      triggerAt: nextTriggerAt,
-    });
+    
   }
 
   return NextResponse.json({ reminder: data });

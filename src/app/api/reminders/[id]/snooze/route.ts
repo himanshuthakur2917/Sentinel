@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase/admin';
-import { enqueueNotification } from '@/lib/notifications/notificationQueue';
 
 export async function POST(
   req: NextRequest,
@@ -28,12 +27,12 @@ export async function POST(
     return NextResponse.json({ error: error?.message }, { status: 500 });
   }
 
-  await enqueueNotification({
-    reminderId: data.id,
-    userId: data.user_id,
-    channels: data.channels,
-    triggerAt: next,
-  });
+  // await enqueueNotification({
+  //   reminderId: data.id,
+  //   userId: data.user_id,
+  //   channels: data.channels,
+  //   triggerAt: next,
+  // });
 
   return NextResponse.json({ ok: true });
 }

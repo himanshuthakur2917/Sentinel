@@ -63,6 +63,11 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(url)
   }
 
+  if (isPublic && user) {
+    const url = new URL(ROUTE_CONFIG.defaultAuthRedirect, request.url)
+    return NextResponse.redirect(url)
+  }
+
   return supabaseResponse
 }
 

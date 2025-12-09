@@ -23,27 +23,32 @@ export interface ReminderData {
 
 // Full reminder as returned from Supabase
 export interface Reminder {
-  id: string; // UUID
-  user_id: string; // UUID
-  organization_id?: string; // UUID
+  id: string;
+  user_id: string | null;
+  organization_id: string | null;
   title: string;
-  description?: string;
-  status?: Status;
-  priority?: Priority;
-  due_date?: string; // timestamptz
-  completed_at?: string; // timestamptz
-  recurrence_rule?: string;
-  location_name?: string;
-  location_lat?: number;
-  location_lng?: number;
-  location_radius?: number;
-  assigned_to?: string; // UUID
-  tags?: string[];
-  ai_context?: Record<string, unknown>; // jsonb
-  ai_score?: number;
-  created_by?: string; // UUID
-  created_at: string; // timestamp
-  updated_at: string; // timestamp
+  description: string | null;
+  status: string;
+  priority: string;
+  due_date: string | null;
+  completed_at: string | null;
+  recurrence_rule: string | null;
+  location_name: string | null;
+  location_lat: number | null;
+  location_lng: number | null;
+  location_radius: number;
+  assigned_to: string[] | null;
+  tags: string[] | null;
+  ai_context: any;
+  ai_score: number | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+  timezone: string;
+  next_trigger_at: string | null;
+  last_triggered_at: string | null;
+  channels: string[];
 }
 
 // Helper type for partial updates

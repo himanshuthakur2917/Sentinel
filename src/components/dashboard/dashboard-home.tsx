@@ -1,14 +1,21 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { TrendingUp, Zap, Target, MapPin, ChevronRight } from "lucide-react";
+import { TrendingUp, Zap, Target, ChevronRight, Voicemail, Mic } from "lucide-react";
 import { useLoading } from "@/context/LoadingContext";
 import { Button } from "../ui/button";
-import { Reminder } from "@/types/reminder";
 import CreateVoiceInputReminderModal from "../create-voice-input";
+import { QuickCreateWizard } from "../quick-create-wizard";
 import { useAuth } from "@/context/AuthContext";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 import TaskBlock from "../reminders/reminder-task-block";
 import { useReminderStore } from "@/store/reminderStore";
+import {
+  getTodayFormatted,
+  getSalutation,
+  isCompleted,
+  formatTime,
+} from "@/lib/utils/dashboard-helpers";
+import { filterRemindersByCategory } from "@/lib/utils/reminder-filters";
 
 const DashboardHome = () => {
   // Use Zustand store for reminders state
@@ -22,6 +29,7 @@ const DashboardHome = () => {
   // global loading handled by LoadingContext
   const { show, hide } = useLoading();
   const [open, setOpen] = useState(false);
+  const [wizardOpen, setWizardOpen] = useState(false);
   const { user } = useAuth();
   const name = user?.user_metadata?.first_name ?? "there";
 
@@ -71,84 +79,9 @@ const DashboardHome = () => {
     hide();
   };
 
-  const setTaskStatus = async (_id: string) => {
-    // TODO: Implement task status update
-  };
-
-  // Helper functions
-  const getTodayFormatted = () => {
-    const today = new Date();
-    const options: Intl.DateTimeFormatOptions = {
-      weekday: "long",
-      month: "long",
-      day: "numeric",
-    };
-    return `${today.toLocaleDateString(
-      "en-US",
-      options
-    )}, ${today.getFullYear()}`;
-  };
-
-  const getSalutation = () => {
-    const hour = new Date().getHours();
-    if (hour < 12) return "Good morning";
-    if (hour < 18) return "Good afternoon";
-    return "Good evening";
-  };
-
-  // Date helper functions using due_date field
-  const isCompleted = (r: Reminder) => !!r.completed_at;
-
-  const isUrgent = (r: Reminder) =>
-    r.priority === "high" || r.priority === "urgent";
-
-  const isToday = (dateStr: string | undefined | null) => {
-    if (!dateStr) return false;
-    const date = new Date(dateStr);
-    const today = new Date();
-    return date.toDateString() === today.toDateString();
-  };
-
-  const isUpcoming = (dateStr: string | undefined | null) => {
-    if (!dateStr) return false;
-    const date = new Date(dateStr);
-    const today = new Date();
-    today.setHours(23, 59, 59, 999);
-    return date > today;
-  };
-
-  const isTodayOrPastOrNoDate = (dateStr: string | undefined | null) => {
-    if (!dateStr) return true;
-    const date = new Date(dateStr);
-    const today = new Date();
-    today.setHours(23, 59, 59, 999);
-    return date <= today;
-  };
-
-  const formatTime = (dateStr: string | undefined | null) => {
-    if (!dateStr) return null;
-    return new Date(dateStr).toLocaleTimeString([], {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  };
-
-  const formatDate = (dateStr: string | undefined | null) => {
-    if (!dateStr) return "No date";
-    return new Date(dateStr).toLocaleDateString();
-  };
-
-  // Filter reminders into sections using correct schema fields
-  const urgentTasks = reminders.filter(
-    (r) => isUrgent(r) && !isCompleted(r) && isTodayOrPastOrNoDate(r.due_date)
-  );
-  const todayTasks = reminders.filter(
-    (r) => !isUrgent(r) && isTodayOrPastOrNoDate(r.due_date)
-  );
-  const upcomingTasks = reminders.filter(
-    (r) => !isCompleted(r) && isUpcoming(r.due_date)
-  );
-  const completedTasks = reminders.filter((r) => isCompleted(r));
+  // Filter reminders into sections
+  const { urgentTasks, todayTasks, upcomingTasks, completedTasks } =
+    filterRemindersByCategory(reminders);
 
   // Global loading overlay handles loading states now
 
@@ -160,9 +93,7 @@ const DashboardHome = () => {
             {error}
           </div>
         )}
-
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 space-y-6">
+           <div className="flex justify-between mb-5 items-center">
             <div className="space-y-1">
               <h1 className="text-3xl font-bold text-foreground">
                 {`${getSalutation()}, ${name}!`}
@@ -172,65 +103,31 @@ const DashboardHome = () => {
 
             <div className="flex gap-3">
               <Button variant="default" onClick={() => setOpen(true)}>
-                Voice Reminder
+                <Mic/> Voice Input
               </Button>
             </div>
-            {open && (
+           </div>
+
+        {open && (
               <CreateVoiceInputReminderModal
                 openMainDialog={open}
                 setOpenMainDialog={setOpen}
               />
             )}
+            <QuickCreateWizard
+              open={wizardOpen}
+              onOpenChange={setWizardOpen}
+              onSuccess={async () => {
+                if (user) {
+                  show();
+                  await fetchReminders(user.id);
+                  hide();
+                }
+              }}
+            />
 
-            {/* Urgent Section */}
-            {urgentTasks.length > 0 && (
-              <div className="space-y-3">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-semibold text-destructive">
-                    URGENT
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    ({urgentTasks.length})
-                  </span>
-                </div>
-                {urgentTasks.map((task) => (
-                  <div
-                    key={task.id}
-                    className="bg-card border border-destructive/20 rounded-lg p-4 space-y-3"
-                  >
-                    <div className="flex items-start justify-between">
-                      <div className="flex-1">
-                        <h3 className="font-medium text-foreground">
-                          ⚠️ {task.title}
-                        </h3>
-                        {task.description && (
-                          <p className="text-sm text-muted-foreground mt-1">
-                            {task.description}
-                          </p>
-                        )}
-                        {task.location_name && (
-                          <div className="flex items-center gap-1 mt-2 text-sm text-muted-foreground">
-                            <MapPin className="w-4 h-4" />
-                            {task.location_name}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                    <div className="flex gap-2">
-                      <button
-                        onClick={() => markComplete(task.id)}
-                        className="px-3 py-1.5 text-xs bg-primary text-primary-foreground rounded-md hover:bg-primary/90"
-                      >
-                        Complete
-                      </button>
-                      <button className="px-3 py-1.5 text-xs bg-secondary text-secondary-foreground rounded-md hover:bg-secondary/80">
-                        Snooze 15m
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2 space-y-6">
 
             {/* Today Section */}
             <div className="space-y-3 bg-card border border-border rounded-lg p-4 text-center text-muted-foreground">
@@ -252,7 +149,6 @@ const DashboardHome = () => {
                     key={task.id}
                     taskId={task.id}
                     markComplete={markComplete}
-                    setTaskStatus={setTaskStatus}
                     variant="today"
                     taskDesc={task.description || ""}
                     taskTitle={task.title}
@@ -314,7 +210,7 @@ const DashboardHome = () => {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-semibold text-foreground">
-                    COMPLETED
+                    Completed
                   </span>
                   <span className="text-xs bg-card-foreground/5 border px-1 rounded-[5px] border-border text-muted-foreground ">
                     {completedTasks.length}

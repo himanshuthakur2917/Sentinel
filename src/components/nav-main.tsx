@@ -10,11 +10,15 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
-import { usePathname, useRouter } from "next/navigation"
+import { useRouter } from "next/navigation"
 import { Dialog,DialogTrigger,DialogContent } from "./ui/dialog"
-import { QuickCreateReminder } from "./create-reminder-modal"
 import { useNavigation } from "@/context/NavigationContext"
-import { useEffect } from "react"
+import { QuickCreateWizard } from "./quick-create-wizard"
+import { useState } from "react"
+import { useAuth } from "@/context/AuthContext"
+import { useLoading } from "@/context/LoadingContext"
+import { useReminderStore } from "@/store/reminderStore"
+
 
 export function NavMain({
   items,
@@ -27,7 +31,10 @@ export function NavMain({
 }) {
   const router = useRouter()
   const { activeTitle , setActiveUrl, setActiveTitle, setActiveIcon } = useNavigation()
-  const pathname = usePathname()
+  const [wizardOpen, setWizardOpen] = useState(false);
+  const { user } = useAuth();
+  const { show,hide } = useLoading();
+  const fetchReminders = useReminderStore((state) => state.fetchReminders)
   
   const handleButtons = (url: string, title: string, icon: Icon) => {
     setActiveUrl(url)
@@ -42,20 +49,27 @@ export function NavMain({
       <SidebarGroupContent className="flex flex-col gap-2">
         <SidebarMenu>
           <SidebarMenuItem className="flex items-center gap-2">
-            <Dialog>
-              <DialogTrigger asChild>
               <SidebarMenuButton
               tooltip="Quick Create"
+              onClick={() => {
+                setWizardOpen(true)
+              }}
               className="bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground active:bg-primary/90 active:text-primary-foreground min-w-8 duration-200 ease-linear"
             >
               <IconCirclePlusFilled />
               <span className="font-semibold">Quick Create</span>
             </SidebarMenuButton>
-            </DialogTrigger>
-            <DialogContent className="min-w-[70vw] border-border px-4">
-              <QuickCreateReminder/>
-            </DialogContent>
-            </Dialog>
+              <QuickCreateWizard
+                open={wizardOpen}
+                onOpenChange={setWizardOpen}
+                onSuccess={async () => {
+                  if (user) {
+                    show();
+                    await fetchReminders(user.id)
+                    hide()
+                  }
+                }}
+              />
             <Button
               size="icon"
               className="size-8 group-data-[collapsible=icon]:opacity-0"

@@ -1,34 +1,46 @@
-'use client';
+"use client";
 
-import { useWebPush } from '@/hooks/useWebPush';
+import { Button } from "@/components/ui/button";
+import { CheckCircle } from "lucide-react";
 
-export function NotificationPermission() {
-  const { supported, subscribed, loading, subscribe } = useWebPush();
+interface NotificationPermissionProps {
+  enabled: boolean;
+  onToggle: (enabled: boolean) => void;
+  disabled?: boolean;
+}
 
-  if (!supported) {
-    return (
-      <p className="text-xs text-muted-foreground">
-        Push notifications are not supported in this browser.
-      </p>
-    );
-  }
-
-  if (subscribed) {
-    return (
-      <p className="text-xs text-emerald-500">
-        Push notifications are enabled on this device.
-      </p>
-    );
-  }
-
-  return (
-    <button
+export function NotificationPermission({
+  enabled,
+  onToggle,
+  disabled,
+}: NotificationPermissionProps) {
+  return enabled ? (
+    <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2">
+        <CheckCircle className="h-4 w-4 text-chart-1" />
+        <p className="text-xs text-chart-1 font-medium">Enabled</p>
+      </div>
+      <Button
+        type="button"
+        onClick={() => onToggle(false)}
+        disabled={disabled}
+        size="sm"
+        variant="outline"
+        className="border-chart-2/50 cursor-pointer text-destructive hover:bg-accent hover:text-destructive hover:border-chart-2"
+      >
+        Disable
+      </Button>
+    </div>
+  ) : (
+    <Button
       type="button"
-      onClick={subscribe}
-      disabled={loading}
-      className="mt-1 inline-flex items-center rounded-md border border-border bg-secondary px-2 py-1 text-xs text-foreground hover:bg-secondary/80 disabled:opacity-60"
+      onClick={() => onToggle(true)}
+      disabled={disabled}
+      size="sm"
+      variant="default"
+      className="bg-chart-2 hover:bg-chart-2/90 text-primary-foreground shadow-md shadow-chart-2/25 transition-all hover:shadow-lg hover:shadow-chart-2/40"
     >
-      {loading ? 'Enabling…' : 'Enable push on this device'}
-    </button>
+      Enable
+    </Button>
   );
 }

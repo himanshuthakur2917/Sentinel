@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { aiParseReminder } from '@/lib/aiReminder';
 import { computeNextTriggerAt } from '@/lib/utils/rrule';
-import { enqueueNotification } from '@/lib/notifications/notificationQueue';
+import axios from 'axios';
+import { sendReminderCreatedNotification } from '@/lib/notification/push-service';
 
 export async function GET(req: NextRequest) {
   const userId = req.headers.get('x-user-id');
@@ -76,6 +77,7 @@ export async function POST(req: NextRequest) {
       location_lng: reminderInput.location?.longitude ?? null,
       location_radius: reminderInput.location?.radiusMeters ?? null,
       channels: reminderInput.channels ?? ['push'],
+      created_by: userId,
       next_trigger_at: nextTrigger.toISOString(),
       status: 'pending',
     })
@@ -86,12 +88,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: error?.message }, { status: 500 });
   }
 
-  await enqueueNotification({
-    reminderId: data.id,
-    userId,
-    channels: data.channels,
-    triggerAt: data.next_trigger_at,
-  });
+    // Send creation notification and schedule trigger
+    await sendReminderCreatedNotification(data.id);
 
   return NextResponse.json({ reminder: data });
 }

@@ -1,21 +1,12 @@
 "use client";
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { useLoading } from "@/context/LoadingContext";
 import {
-  Calendar,
-  MapPin,
-  Users,
-  Clock,
-  CheckCircle2,
-  Circle,
-  AlertCircle,
   MoreHorizontal,
   ArrowUpDown,
-  ChevronDown,
   Search,
   X,
   Trash2,
-  DeleteIcon,
   EditIcon,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -58,7 +49,7 @@ export default function RemindersPage() {
   // Create supabase client once using useMemo
   const supabase = useMemo(() => createClient(), []);
 
-  const fetchReminders = async () => {
+  const fetchReminders = useCallback(async () => {
     show();
     try {
       const { data, error } = await supabase
@@ -74,16 +65,19 @@ export default function RemindersPage() {
 
       if (data) {
         setReminders(data as Reminder[]);
+        console.log(`[Reminders] Loaded ${data.length} reminders`);
       }
     } catch (err) {
       console.error("Error fetching reminders:", err);
     } finally {
       hide();
     }
-  };
+  }, [supabase, show, hide]);
 
   useEffect(() => {
     fetchReminders();
+
+    console.log("[Reminders] Setting up real-time subscription...");
 
     const channel = supabase
       .channel("reminders-changes")
@@ -94,17 +88,21 @@ export default function RemindersPage() {
           schema: "public",
           table: "reminders",
         },
-        () => {
+        (payload) => {
+          console.log("[Reminders] Database change detected:", payload);
           // Whenever a reminder is inserted/updated/deleted, refetch the list
           fetchReminders();
         }
       )
-      .subscribe();
+      .subscribe((status) => {
+        console.log("[Reminders] Subscription status:", status);
+      });
 
     return () => {
+      console.log("[Reminders] Cleaning up subscription");
       supabase.removeChannel(channel);
     };
-  }, [supabase]);
+  }, [supabase, fetchReminders]);
 
   useEffect(() => {
     const handleClickOutside = () => setDropdownOpen(null);
@@ -204,9 +202,15 @@ export default function RemindersPage() {
         console.log("Attempting to update reminder:", currentReminder.id);
         console.log("Update payload:", editForm);
 
-        let completedAt = currentReminder.status === "completed" ? new Date().toISOString() : null
-        if (editForm.status !== "completed" && new Date(editForm.due_date || "" ) < new Date()) {
-          completedAt = null
+        let completedAt =
+          currentReminder.status === "completed"
+            ? new Date().toISOString()
+            : null;
+        if (
+          editForm.status !== "completed" &&
+          new Date(editForm.due_date || "") < new Date()
+        ) {
+          completedAt = null;
         }
 
         const { data, error, status, statusText } = await supabase
