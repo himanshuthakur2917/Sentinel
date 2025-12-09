@@ -28,8 +28,8 @@ export interface Reminder {
   organization_id: string | null;
   title: string;
   description: string | null;
-  status: string;
-  priority: string;
+  status: ReminderStatus
+  priority: ReminderPriority
   due_date: string | null;
   completed_at: string | null;
   recurrence_rule: string | null;
@@ -49,6 +49,33 @@ export interface Reminder {
   next_trigger_at: string | null;
   last_triggered_at: string | null;
   channels: string[];
+}
+
+export enum ReminderPriority {
+  LOW = 'low',
+  MEDIUM = 'medium',
+  HIGH = 'high',
+  URGENT = 'urgent'
+}
+
+export enum ReminderStatus {
+  PENDING = 'pending',
+  IN_PROGRESS = 'in_progress',
+  COMPLETED = 'completed',
+  CANCELLED = 'cancelled'
+}
+
+export interface ReminderTaskBlockProps {
+  variant?: string;
+  markComplete?: (taskId: string) => void;
+  setTaskStatus?: (taskId: string) => void;
+  taskId: string;
+  taskDesc?: string;
+  taskTitle: string;
+  taskDate: string;
+  taskPriority: ReminderPriority;
+  taskStatus: ReminderStatus;
+  taskCompleted?: boolean;
 }
 
 // Helper type for partial updates

@@ -1,4 +1,5 @@
 export interface RegisterFormData {
+    [key: string]: string;
     email: string;
     password: string;
     confirmPassword: string;
@@ -10,6 +11,7 @@ export interface LogInFormData {
 }
 
 export interface NameFormData {
+    [key: string]: string;
     first: string;
     last: string;
 }

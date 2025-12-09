@@ -24,7 +24,7 @@ const LogInPage = () => {
 
 
     const [errors, setErrors] = useState({});
-    const [touched, setTouched] = useState({});
+    const [touched, setTouched] = useState<{ [key: string]: boolean }>({});
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [submitSuccess, setSubmitSuccess] = useState(false);
 
@@ -52,7 +52,7 @@ const LogInPage = () => {
     };
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const { name, value } = e.target;
+        const { name , value } = e.target;
         setFormData({ ...formData, [name]: value });
         if (touched[name]) {
             validateField(name, value);

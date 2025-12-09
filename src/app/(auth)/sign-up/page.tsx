@@ -17,21 +17,21 @@ const RegisterPage = () => {
   const router = useRouter();
   const supabaseClient = createClient();
 
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<RegisterFormData>({
     email: "",
     password: "",
     confirmPassword: "",
   });
 
-  const [fullName, setFullName] = useState({
+  const [fullName, setFullName] = useState<NameFormData>({
     first: "",
     last: "",
   });
 
-  const [user, setUser] = useState({});
+  const [user, setUser] = useState<{ [key: string]: string }>({});
 
-  const [errors, setErrors] = useState({});
-  const [touched, setTouched] = useState({});
+  const [errors, setErrors] = useState<{ [key: string]: string }>({});
+  const [touched, setTouched] = useState<{ [key: string]: boolean }>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState(false);
 

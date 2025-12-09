@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { TrendingUp, Zap, Target, ChevronRight, Voicemail, Mic } from "lucide-react";
+import { TrendingUp, Zap, Target, ChevronRight,Mic } from "lucide-react";
 import { useLoading } from "@/context/LoadingContext";
 import { Button } from "../ui/button";
 import CreateVoiceInputReminderModal from "../create-voice-input";

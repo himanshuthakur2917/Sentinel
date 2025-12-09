@@ -29,3 +29,4 @@ if (!admin.apps.length) {
 }
 
 export const messaging = admin.messaging();
+export default admin;

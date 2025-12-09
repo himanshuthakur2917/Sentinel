@@ -3,19 +3,8 @@ import { Badge, badgeVariants } from "../ui/badge";
 import { Clock1 } from "lucide-react";
 import { Input } from "../ui/input";
 import { Button } from "../ui/button";
+import { ReminderTaskBlockProps } from "@/types/reminder";
 
-interface ReminderTaskBlockProps {
-  variant?: string;
-  markComplete?: (taskId: string) => void;
-  setTaskStatus?: (taskId: string) => void;
-  taskId: string;
-  taskDesc?: string;
-  taskTitle: string;
-  taskDate: string;
-  taskPriority: "low" | "medium" | "high" | "urgent";
-  taskStatus: "pending" | "completed" | "in_progress" | "cancelled";
-  taskCompleted?: boolean;
-}
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
